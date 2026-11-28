@@ -1,0 +1,407 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  DOCTOR
+  RECEPTIONIST
+  ASSISTANT
+  PATIENT
+}
+
+enum Gender {
+  FEMALE
+  MALE
+  OTHER
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  CONFIRMED
+  CHECKED_IN
+  COMPLETED
+  CANCELLED
+}
+
+enum QueueStatus {
+  WAITING
+  IN_CONSULTATION
+  COMPLETED
+  SKIPPED
+}
+
+enum ConsultationStatus {
+  DRAFT
+  ACTIVE
+  COMPLETED
+  APPROVED
+}
+
+enum PrescriptionStatus {
+  DRAFT
+  PENDING_VERIFICATION
+  APPROVED
+  REJECTED
+}
+
+enum DocumentType {
+  PRESCRIPTION
+  LAB_REPORT
+  MEDICAL_HISTORY
+  CONSULTATION_SUMMARY
+  OTHER
+}
+
+enum ReminderLogStatus {
+  PENDING
+  TAKEN
+  SKIPPED
+}
+
+model Organization {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  users       OrganizationMembership[]
+  chambers    Chamber[]
+  doctors     Doctor[]
+  patients    Patient[]
+  appointments Appointment[]
+  queues      DailyDoctorQueue[]
+  consultations Consultation[]
+  prescriptions Prescription[]
+  documents   PatientDocument[]
+  medications Medication[]
+  notifications Notification[]
+  auditLogs   AuditLog[]
+}
+
+model User {
+  id          String   @id @default(cuid())
+  name        String
+  email       String   @unique
+  phone       String?
+  role        Role
+  language    String   @default("English")
+  avatar      String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  memberships OrganizationMembership[]
+  doctor      Doctor?
+  patient     Patient?
+  notifications Notification[]
+  auditLogs   AuditLog[]
+}
+
+model OrganizationMembership {
+  id             String @id @default(cuid())
+  organizationId String
+  userId         String
+  role           Role
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  user           User @relation(fields: [userId], references: [id])
+  @@unique([organizationId, userId])
+  @@index([organizationId, role])
+}
+
+model Chamber {
+  id             String @id @default(cuid())
+  organizationId String
+  name           String
+  floor          String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  doctors        Doctor[]
+  appointments   Appointment[]
+}
+
+model Doctor {
+  id             String @id @default(cuid())
+  organizationId String
+  userId         String @unique
+  chamberId      String?
+  specialty      String
+  availability   String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  user           User @relation(fields: [userId], references: [id])
+  chamber        Chamber? @relation(fields: [chamberId], references: [id])
+  patients       Patient[]
+  appointments   Appointment[]
+  queues         DailyDoctorQueue[]
+  consultations  Consultation[]
+  prescriptions  Prescription[]
+  medications    Medication[]
+}
+
+model Patient {
+  id                String @id @default(cuid())
+  organizationId    String
+  userId            String? @unique
+  assignedDoctorId  String?
+  patientCode       String
+  name              String
+  phone             String
+  age               Int
+  gender            Gender
+  preferredLanguage String
+  address           String?
+  lastVisit         DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  organization      Organization @relation(fields: [organizationId], references: [id])
+  user              User? @relation(fields: [userId], references: [id])
+  assignedDoctor    Doctor? @relation(fields: [assignedDoctorId], references: [id])
+  appointments      Appointment[]
+  queueTokens       QueueToken[]
+  consultations     Consultation[]
+  prescriptions     Prescription[]
+  documents         PatientDocument[]
+  medications       Medication[]
+  @@index([organizationId, phone])
+  @@unique([organizationId, patientCode])
+}
+
+model Appointment {
+  id             String @id @default(cuid())
+  organizationId String
+  patientId      String
+  doctorId       String
+  chamberId      String
+  date           DateTime
+  time           String
+  type           String
+  status         AppointmentStatus
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  patient        Patient @relation(fields: [patientId], references: [id])
+  doctor         Doctor @relation(fields: [doctorId], references: [id])
+  chamber        Chamber @relation(fields: [chamberId], references: [id])
+  queueTokens    QueueToken[]
+  @@index([organizationId, date, status])
+}
+
+model DailyDoctorQueue {
+  id             String @id @default(cuid())
+  organizationId String
+  doctorId       String
+  date           DateTime
+  nextToken      Int @default(1)
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  doctor         Doctor @relation(fields: [doctorId], references: [id])
+  tokens         QueueToken[]
+  @@unique([doctorId, date])
+}
+
+model QueueToken {
+  id            String @id @default(cuid())
+  queueId       String
+  patientId     String
+  appointmentId String?
+  tokenNumber   Int
+  status        QueueStatus
+  checkedInAt   DateTime @default(now())
+  calledAt      DateTime?
+  completedAt   DateTime?
+  queue         DailyDoctorQueue @relation(fields: [queueId], references: [id])
+  patient       Patient @relation(fields: [patientId], references: [id])
+  appointment   Appointment? @relation(fields: [appointmentId], references: [id])
+  @@unique([queueId, tokenNumber])
+}
+
+model Consultation {
+  id             String @id @default(cuid())
+  organizationId String
+  patientId      String
+  doctorId       String
+  status         ConsultationStatus
+  startedAt      DateTime @default(now())
+  endedAt        DateTime?
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  patient        Patient @relation(fields: [patientId], references: [id])
+  doctor         Doctor @relation(fields: [doctorId], references: [id])
+  participants   ConsultationParticipant[]
+  consent        ConsultationConsent?
+  transcript     TranscriptSegment[]
+  translations   TranslationSegment[]
+  clinicalNote   ClinicalNote?
+}
+
+model ConsultationParticipant {
+  id             String @id @default(cuid())
+  consultationId String
+  userId         String?
+  role           Role
+  language       String
+  consultation   Consultation @relation(fields: [consultationId], references: [id])
+}
+
+model ConsultationConsent {
+  id             String @id @default(cuid())
+  consultationId String @unique
+  recording      Boolean @default(false)
+  transcription  Boolean @default(true)
+  consentedAt    DateTime?
+  consultation   Consultation @relation(fields: [consultationId], references: [id])
+}
+
+model TranscriptSegment {
+  id             String @id @default(cuid())
+  consultationId String
+  speakerRole    Role
+  language       String
+  text           String
+  createdAt      DateTime @default(now())
+  consultation   Consultation @relation(fields: [consultationId], references: [id])
+}
+
+model TranslationSegment {
+  id             String @id @default(cuid())
+  consultationId String
+  sourceLanguage String
+  targetLanguage String
+  sourceText     String
+  translatedText String
+  provider       String
+  createdAt      DateTime @default(now())
+  consultation   Consultation @relation(fields: [consultationId], references: [id])
+}
+
+model ClinicalNote {
+  id             String @id @default(cuid())
+  consultationId String @unique
+  symptoms       String
+  observations   String
+  treatmentPlan  String
+  summary        String
+  approved       Boolean @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  consultation   Consultation @relation(fields: [consultationId], references: [id])
+}
+
+model Prescription {
+  id             String @id @default(cuid())
+  organizationId String
+  patientId      String
+  doctorId       String
+  status         PrescriptionStatus
+  issuedAt       DateTime @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  patient        Patient @relation(fields: [patientId], references: [id])
+  doctor         Doctor @relation(fields: [doctorId], references: [id])
+  items          PrescriptionItem[]
+  documents      PrescriptionDocument[]
+}
+
+model PrescriptionItem {
+  id             String @id @default(cuid())
+  prescriptionId String
+  medicineName   String
+  strength       String
+  dosage         String
+  frequency      String
+  duration       String
+  instructions   String
+  prescription   Prescription @relation(fields: [prescriptionId], references: [id])
+}
+
+model PrescriptionDocument {
+  id             String @id @default(cuid())
+  prescriptionId String
+  fileName       String
+  fileType       String
+  extractionStatus String
+  uploadedAt     DateTime @default(now())
+  prescription   Prescription @relation(fields: [prescriptionId], references: [id])
+}
+
+model PatientDocument {
+  id             String @id @default(cuid())
+  organizationId String
+  patientId      String
+  documentType   DocumentType
+  name           String
+  uploadedBy     String
+  sharingStatus  String
+  uploadedAt     DateTime @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  patient        Patient @relation(fields: [patientId], references: [id])
+}
+
+model Medication {
+  id               String @id @default(cuid())
+  organizationId   String
+  patientId        String
+  doctorId         String
+  medicineName     String
+  dosage           String
+  frequency        String
+  duration         String
+  startDate        DateTime
+  endDate          DateTime
+  verificationStatus PrescriptionStatus
+  organization     Organization @relation(fields: [organizationId], references: [id])
+  patient          Patient @relation(fields: [patientId], references: [id])
+  doctor           Doctor @relation(fields: [doctorId], references: [id])
+  schedules        MedicationSchedule[]
+  reminders        MedicationReminder[]
+  logs             MedicationLog[]
+}
+
+model MedicationSchedule {
+  id           String @id @default(cuid())
+  medicationId String
+  time         String
+  instructions String
+  medication   Medication @relation(fields: [medicationId], references: [id])
+}
+
+model MedicationReminder {
+  id           String @id @default(cuid())
+  medicationId String
+  remindAt     DateTime
+  message      String
+  sent          Boolean @default(false)
+  medication   Medication @relation(fields: [medicationId], references: [id])
+}
+
+model MedicationLog {
+  id           String @id @default(cuid())
+  medicationId String
+  status       ReminderLogStatus
+  loggedAt     DateTime @default(now())
+  medication   Medication @relation(fields: [medicationId], references: [id])
+}
+
+model Notification {
+  id             String @id @default(cuid())
+  organizationId String
+  userId         String?
+  title          String
+  body           String
+  read           Boolean @default(false)
+  createdAt      DateTime @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  user           User? @relation(fields: [userId], references: [id])
+}
+
+model AuditLog {
+  id             String @id @default(cuid())
+  organizationId String
+  userId         String?
+  action         String
+  entity         String
+  entityId       String?
+  createdAt      DateTime @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  user           User? @relation(fields: [userId], references: [id])
+  @@index([organizationId, entity])
+}

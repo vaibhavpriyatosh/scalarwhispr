@@ -1,0 +1,45 @@
+{
+  "name": "arogyavoice",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "sh -c 'DATABASE_URL=${DATABASE_URL:-postgresql://arogya:arogya@localhost:5432/arogyavoice?schema=public} prisma generate && next build'",
+    "start": "next start",
+    "lint": "eslint . --max-warnings=0",
+    "typecheck": "tsc --noEmit",
+    "prisma:validate": "sh -c 'DATABASE_URL=${DATABASE_URL:-postgresql://arogya:arogya@localhost:5432/arogyavoice?schema=public} prisma validate'",
+    "db:push": "sh -c 'DATABASE_URL=${DATABASE_URL:-postgresql://arogya:arogya@localhost:5432/arogyavoice?schema=public} prisma db push'",
+    "db:seed": "sh -c 'DATABASE_URL=${DATABASE_URL:-postgresql://arogya:arogya@localhost:5432/arogyavoice?schema=public} tsx prisma/seed.ts'",
+    "docker:start": "docker compose up --build"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.0",
+    "@hookform/resolvers": "^5.2.2",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^0.554.0",
+    "next": "16.0.4",
+    "prisma": "^6.19.0",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "react-hook-form": "^7.67.0",
+    "recharts": "^3.4.1",
+    "tailwind-merge": "^3.4.0",
+    "zod": "^4.1.13"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.17",
+    "@types/node": "^24.10.1",
+    "@types/react": "^19.2.6",
+    "@types/react-dom": "^19.2.3",
+    "eslint": "^9.39.1",
+    "eslint-config-next": "16.0.4",
+    "tailwindcss": "^4.1.17",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  }
+}
